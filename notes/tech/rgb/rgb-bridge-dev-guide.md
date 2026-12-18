@@ -32,6 +32,7 @@ git checkout feat-rgb-usdt-integration
 | 前端 / 钱包对接 | [docs/rgbx-bridge/03-前端对接.md](https://github.com/bysomeone/plugin/blob/feat-rgb-usdt-integration/docs/rgbx-bridge/03-前端对接.md) |
 | 部署 / 配置 / 运维 | [docs/rgbx-bridge/02-运维手册.md](https://github.com/bysomeone/plugin/blob/feat-rgb-usdt-integration/docs/rgbx-bridge/02-运维手册.md)、[docs/rgbx-bridge/02-1-部署与配置.md](https://github.com/bysomeone/plugin/blob/feat-rgb-usdt-integration/docs/rgbx-bridge/02-1-部署与配置.md) |
 | 配置项权威说明 | [plugin/dapp/lightclient/rpc/lightclient/neutrino/CONFIG.md](https://github.com/bysomeone/plugin/blob/feat-rgb-usdt-integration/plugin/dapp/lightclient/rpc/lightclient/neutrino/CONFIG.md) |
+| 跨链资产 EVM 映射 / 包装 ERC20 | [docs/rgbx-bridge/04-EVM资产映射.md](https://github.com/bysomeone/plugin/blob/feat-rgb-usdt-integration/docs/rgbx-bridge/04-EVM资产映射.md) |
 | 监控栈 | [monitoring/README.md](https://github.com/bysomeone/plugin/blob/feat-rgb-usdt-integration/monitoring/README.md) |
 | signet harness | [plugin/dapp/rgbx/cmd/ci/signet/README.md](https://github.com/bysomeone/plugin/blob/feat-rgb-usdt-integration/plugin/dapp/rgbx/cmd/ci/signet/README.md) |
 | Demo | [plugin/dapp/rgbx/cmd/ci/signet/demo/README.md](https://github.com/bysomeone/plugin/blob/feat-rgb-usdt-integration/plugin/dapp/rgbx/cmd/ci/signet/demo/README.md)、[plugin/dapp/rgbx/cmd/ci/signet/demo/使用指南.md](https://github.com/bysomeone/plugin/blob/feat-rgb-usdt-integration/plugin/dapp/rgbx/cmd/ci/signet/demo/使用指南.md) |
@@ -47,7 +48,7 @@ make build_ci_dapp dapp=rgbx     # 编 chain33 / chain33-cli + rgbx 产物
 cd build/ci/rgbx && ./docker-compose.sh env
 ```
 
-`env` 动作会起 regtest btcd + main + 4 个 para + rgb-sidecar + gateway，完成 DKG、发行测试 USDT、回填资产 id，等侧车与桥可签名就绪后不跑测试用例，直接可用并打印端口。
+`env` 动作会起 regtest btcd + main + 4 个 para + rgb-sidecar + gateway，完成 DKG、发行测试 USDT、回填资产 id，并在主链暴露 ethrpc（`http://127.0.0.1:8545`，chainId `2998`）、部署/复用 `XBTC` 与 `XRGB20_USDT` 两个 `RgbxToken` 包装合约；等侧车与桥可签名就绪后不跑测试用例，直接可用并打印端口、EVM RPC 与包装合约地址。
 
 其它动作：
 
@@ -64,6 +65,7 @@ regtest 端口：
 | 服务 | 端口 |
 | --- | --- |
 | 主链 JSON-RPC | 8801 / 8802 |
+| ethrpc（EVM JSON-RPC） | 8545（chainId `2998`；本地 regtest 测试值，生产 bityuan 约定 `2999`） |
 | 网关 HTTP | 18080（token 取 compose 的 `RGB20_GATEWAY_TOKEN` 缺省值，见 [plugin/dapp/rgbx/cmd/ci/docker-compose.yml](https://github.com/bysomeone/plugin/blob/feat-rgb-usdt-integration/plugin/dapp/rgbx/cmd/ci/docker-compose.yml)） |
 | 侧车 gRPC | 50061 |
 | 侧车 test HTTP | 50064 |
@@ -102,8 +104,11 @@ go run . -config config.json
 - `btc.rpcCert`：`build/ci/rgbx/btcd-data/rpc.cert`
 - `ops.paraNodes[].container` 与 `simulatedPayment.paraContainer`：用 `docker compose ps` 查到的实际容器名
 - `simulatedPayment.enabled`：`true`，提供测试 USDT
+- `evm.rpcUrl`：`http://127.0.0.1:8545`；`evm.chainId`：`2998`；`evm.nativeSymbol`：`BTY`；`evm.nativePrecision`：`8`
+- `evm.assets`：`XBTC` 与 `XRGB20_USDT` 的包装合约地址取 `./docker-compose.sh env` 输出的 `EVM wrapper: ...` 两行（每次 `reset` 后重新部署，地址可能变化，需重新拷贝）
+- EVM 测试水龙头（仅测试环境）：按需开启 `evm.faucetEnabled` / `evm.assetFaucetEnabled`；`evm.faucetKey` 应使用独立且有余额的测试账户（本地 harness 可用 `AUTH_KEY2`），不要留空回退到 `users[0]`；配置项与说明见使用指南
 
-Demo 功能：用户页（BTC / USDT 充值提现、领取测试币——BTC 内置测试水龙头或外部水龙头链接、USDT 模拟支付一键领取）、治理页、开发者集成页；细节见 [Demo README](https://github.com/bysomeone/plugin/blob/feat-rgb-usdt-integration/plugin/dapp/rgbx/cmd/ci/signet/demo/README.md) 与 [使用指南](https://github.com/bysomeone/plugin/blob/feat-rgb-usdt-integration/plugin/dapp/rgbx/cmd/ci/signet/demo/使用指南.md)。
+Demo 功能（四个页签）：**用户**页（BTC / USDT 充值提现、纯 BTC 链与 BTY 测试水龙头、发票校验面板位于 USDT 卡片内、RGBX 资产转账）；**EVM 钱包**页（MetaMask / OKX 等 EIP-6963 钱包选择、切换/添加网络、包装资产余额与 ERC20 转账、只发给当前 `0x` 地址的 BTY / XBTC 测试水龙头）；**治理**页；**开发者集成**页。细节见 [Demo README](https://github.com/bysomeone/plugin/blob/feat-rgb-usdt-integration/plugin/dapp/rgbx/cmd/ci/signet/demo/README.md) 与 [使用指南](https://github.com/bysomeone/plugin/blob/feat-rgb-usdt-integration/plugin/dapp/rgbx/cmd/ci/signet/demo/使用指南.md)。
 
 ### 监控（可选）
 
@@ -130,5 +135,5 @@ rgbx-reconcile -asset RGB20_USDT -asset BTC \
 
 ## 已知缺口 / 注意
 
-- regtest 暂无专用 Demo 配置模板与监控一键脚本，需按上文手动配置。
+- regtest 暂无专用 Demo 配置模板与监控一键脚本，需按上文手动配置；EVM 包装合约地址以 `env` 输出为准。
 - 所有 key / token 均为测试环境默认值，无真实资产。

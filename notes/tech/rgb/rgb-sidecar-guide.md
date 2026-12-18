@@ -180,7 +180,7 @@ flowchart TD
 3. **RGB20 提现**：
    - Go 桥先向 btcwallet 主池（手续费池）预留费输入候选并下发给 sidecar；
    - sidecar 构造状态转移与 PSBT（含 RGB 找零封印等），桥交叉核对；
-   - RGB20 固定手续费读链上治理配置，发票金额 = 提现额 − 手续费；
+   - RGB20 固定手续费读链上治理配置，发票金额 = 提现额 − 手续费（手续费为 0 时等于提现额；桥始终做精确比对）；
    - TSS 门限组签名 → 广播；
    - consignment 经标准 transport / 网关投递用户；
    - 等 BTC 确认后提交 `Confirm` 销毁锁定资产；
@@ -200,7 +200,8 @@ flowchart TD
 | 提现 PSBT 外部签名 + 主池费输入候选 | RGB 库构造交易、TSS 签名，两边职责分离；费输入由桥从 btcwallet 主池预留 |
 | 提现确认后销毁 + `Unlock` 退款 | 确认前不销毁，避免资金双出；未付款签名可经 CGGMP 组签名解锁退回（`released`） |
 | 侧车 validator 独立校验（第二阶段） | 签名节点可另配只读 `validator` 侧车独立校验 consignment，与带账本钱包的 `full` 形态隔离 |
-| 两段式手续费模型 | RGB20 固定手续费读链上治理配置（发票金额 = 提现额 − 手续费）；BTC 矿工费由桥从主池选输入 |
+| 两段式手续费模型 | RGB20 固定手续费读链上治理配置（发票金额 = 提现额 − 手续费，手续费为 0 时等于提现额，桥始终精确比对）；BTC 矿工费由桥从主池选输入 |
+| 跨链资产 EVM 映射（P1/P2） | 通过 `rgbx` 预编译 + `RgbxToken` 包装合约把 rgbx 账户余额暴露为标准 ERC20；余额仍是 rgbx 账本，不另铸一份；EVM 内 burn 直接提现（P3）暂缓 |
 
 ---
 
@@ -210,6 +211,7 @@ flowchart TD
 
 - [docs/rgbx-bridge/01-系统设计.md](https://github.com/bysomeone/plugin/blob/feat-rgb-usdt-integration/docs/rgbx-bridge/01-系统设计.md)
 - [docs/rgbx-bridge/03-前端对接.md](https://github.com/bysomeone/plugin/blob/feat-rgb-usdt-integration/docs/rgbx-bridge/03-前端对接.md)
+- [docs/rgbx-bridge/04-EVM资产映射.md](https://github.com/bysomeone/plugin/blob/feat-rgb-usdt-integration/docs/rgbx-bridge/04-EVM资产映射.md)
 - [plugin/dapp/lightclient/rpc/lightclient/neutrino/CONFIG.md](https://github.com/bysomeone/plugin/blob/feat-rgb-usdt-integration/plugin/dapp/lightclient/rpc/lightclient/neutrino/CONFIG.md)
 - [docs/rgbx-bridge/README.md](https://github.com/bysomeone/plugin/blob/feat-rgb-usdt-integration/docs/rgbx-bridge/README.md)
 
